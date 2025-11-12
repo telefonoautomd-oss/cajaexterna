@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Control de Caja</title>
+  <style>
+    :root{
+      --bg:#0f172a; --panel:#111827; --panel-2:#0b1224; --muted:#94a3b8; --text:#e5e7eb;
+      --accent:#6ea8ff; --accent-2:#8b5cf6; --border:#1f2937; --danger:#ef4444; --success:#22c55e;
+    }
+    *{box-sizing:border-box}
+    body{ margin:0; font-family: ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Helvetica Neue,Arial;
+      background: radial-gradient(70% 100% at 50% 0%, #0a1030 0%, var(--bg) 55%); color:var(--text) }
+    .wrap{ max-width:1180px; margin:40px auto; padding:0 16px }
+    .card{ background: linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--border); border-radius:18px; padding:26px }
+    h1{ margin:0 0 8px; font-weight:800; font-size:clamp(28px,3vw,40px) }
+    .sub{ color:var(--muted); margin-bottom:24px; font-size:15px }
+    .row{ display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end }
+    .row>.col{ flex:1 1 180px }
+    label{ display:block; font-size:13px; color:var(--muted); margin:10px 0 6px }
+    input[type="text"], input[type="number"], select{ width:100%; padding:14px; border-radius:12px; border:1px solid var(--border); background:#0b1329; color:var(--text) }
+    input:focus, select:focus{ outline:none; border-color:#334155; box-shadow:0 0 0 3px rgba(99,102,241,.18) }
+    .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px; border-radius:12px; border:1px solid transparent;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:white; font-weight:700; cursor:pointer }
+    .btn.secondary{ background:#0b1329; border-color:#334155; color:#c7d2fe }
+    .btn.small{ padding:8px 12px; font-size:12px; border-radius:10px }
+    .btn.danger{ background:linear-gradient(90deg,#ef4444,#b91c1c); color:#fff; border:1px solid #7f1d1d }
+    .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px }
+    .divider{ height:1px; background:#1f2937; margin:22px 0 }
+    .grid{ display:grid; grid-template-columns:1fr; gap:16px }
+    @media(min-width:900px){ .grid-3{ grid-template-columns:1.3fr .9fr .9fr } }
+    .kpi{ background:linear-gradient(180deg,#0b1329,#0b1224); border:1px solid var(--border); padding:18px; border-radius:16px }
+    .kpi .t{ font-size:13px; color:var(--muted) } .kpi .v{ font-size:28px; font-weight:800; margin-top:6px }
+    .right{text-align:right} .muted{color:var(--muted)}
+    /* Modales base */
+    .modal{ position:fixed; inset:0; display:none; place-items:center; padding:20px; background:rgba(7,10,24,.6); backdrop-filter: blur(4px); z-index:50 }
+    .modal.open{ display:grid }
+    .box{ width:min(1100px,96vw); background:linear-gradient(180deg,#0b1329,#0c1230); border:1px solid var(--border); border-radius:18px; overflow:hidden }
+    .box header{ display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid var(--border); background:linear-gradient(180deg,#0f1a40,#0b1329) }
+    .box header h3{ margin:0; font-size:18px }
+    .table-wrap{ max-height:60vh; overflow:auto }
+    table{ width:100%; border-collapse:collapse; font-size:14px }
+    th,td{ padding:12px 14px; border-bottom:1px solid #16223b; text-align:left }
+    th{ position:sticky; top:0; background:#0e1839; z-index:1 }
+    tr:hover td{ background:#0c1531 }
+    .pill{ padding:.2rem .6rem; border-radius:999px; font-size:12px; font-weight:700; border:1px solid #233150 }
+    .pill.in{ color:#22c55e; border-color:#1f5130; background:#0d2016 }
+    .pill.out{ color:#f87171; border-color:#5b1f28; background:#200d12 }
+    .pill.metodo{ color:#c7d2fe; border-color:#3d277e; background:#130d20 }
+    .foot{ display:flex; justify-content:space-between; gap:10px; padding:14px; border-top:1px solid var(--border); align-items:center }
+    /* Submodal de edición */
+    .sm{ position:fixed; inset:0; display:none; place-items:center; padding:20px; background:rgba(6,10,26,.5); z-index:60 }
+    .sm.open{ display:grid } .panel{ width:min(560px,96vw); background:linear-gradient(180deg,#0e1839,#0b1329); border:1px solid var(--border); border-radius:16px; padding:18px }
+    .row-2{ display:grid; grid-template-columns:1fr 1fr; gap:12px } @media(max-width:640px){ .row-2{ grid-template-columns:1fr } }
+    code.id{ background:#0b1224; border:1px solid #18243f; padding:6px 8px; border-radius:8px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; color:#9bb1ff }
+    /* Modal de Control (resumen & filtros) */
+    .filters{ display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end }
+    .pill.stat{ background:#0b1224; border:1px solid #233150; color:#cbd5e1; padding:.35rem .6rem; border-radius:999px; font-size:12px; font-weight:700 }
+    .hidden{ display:none }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    
+  <div class="card">
+      
+<h1>Control de Caja</h1>
+<div style="text-align:center; margin-top:20px;">
+  <button class="btn secondary" id="btn-exportar-json">💾 Exportar JSON</button>
+  <button class="btn secondary" id="btn-config-json">⚙️ Configurar respaldo JSON</button>
+  <button class="btn secondary" id="btn-import-json">📥 Importar JSON</button>
+  <div style="margin-top:10px;"><small id="json-status"></small></div>
+</div>
+
+
+      <!-- KPIs -->
+      <div class="grid grid-3">
+        <div class="kpi">
+          <div class="t">Saldo actual</div>
+          <div class="v" id="saldo">$0.00</div>
+          <small class="muted">Acumulado de todas las transacciones.</small>
+        </div>
+        <div class="kpi">
+          <div class="t">Entradas (hoy)</div>
+          <div class="v" id="entradas-hoy">$0.00</div>
+        </div>
+        <div class="kpi">
+          <div class="t">Salidas (hoy)</div>
+          <div class="v" id="salidas-hoy">$0.00</div>
+        </div>
+        <div class="kpi">
+          <div class="t">Efectivo en caja</div>
+          <div class="v" id="efectivo-caja">$0.00</div>
+          <small class="muted">Solo efectivo (Entradas - Salidas). Transferencias no cuentan.</small>
+        </div>
+      </div>
+
+      <!-- Calculadora de cambio (removida para versión compacta) -->
+
+      <!-- Formulario de transacción -->
+      <div class="row">
+        <div class="col">
+          <label>Descripción de la operación</label>
+          <input id="desc" type="text" placeholder="Ej. Pago cliente, compra insumos..." />
+        </div>
+        <div class="col">
+          <label>Método</label>
+          <select id="metodo">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
+        <div class="col" id="col-banco" style="display:none">
+          <label>Banco (si es Transferencia)</label>
+          <select id="banco">
+            <option value="Banco Agrícola">Banco Agrícola</option>
+            <option value="BAC Credomatic">BAC Credomatic</option>
+          </select>
+        </div>
+        <div class="col">
+          <label>Tipo</label>
+          <select id="tipo">
+            <option value="entrada">Entrada de dinero</option>
+            <option value="salida">Salida de dinero</option>
+          </select>
+        </div>
+        <div class="col">
+          <label>Cantidad (USD)</label>
+          <input id="monto" type="number" step="0.01" min="0" placeholder="0.00" />
+        </div>
+        <div class="col" style="min-width:170px; display:flex; gap:10px;">
+          <button class="btn" id="btn-registrar">➕ Registrar</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn secondary" id="btn-ver-registro">📄 Ver registro</button>
+        <button class="btn secondary" id="btn-ver-control">📊 Ver control</button>
+        <button class="btn" id="btn-abrir-caja">🧾 Abrir caja</button>
+        <div class="calc-compact" style="display:flex; gap:8px; align-items:center; margin-left:auto;">
+          <label for="calc-recibido" style="font-size:12px; color:var(--muted)">RECIBO</label>
+          <input id="calc-recibido" type="number" step="0.01" min="0" placeholder="0.00" style="width:120px; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:#0b1329; color:var(--text)" />
+          <label for="calc-cambio" style="font-size:12px; color:var(--muted)">Cambio</label>
+          <input id="calc-cambio" type="text" readonly value="" style="width:120px; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:#0b1329; color:var(--text)" />
+        </div>
+      
+        
+      
+        <div class="json-info"><small id="json-status"></small>
+        
+      
+        
+      </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+  </div>
+
+  <!-- Modal: Registro -->
+  <div class="modal" id="modal">
+    <div class="box">
+      <header>
+        <h3>Registro de transacciones</h3>
+        <button class="btn secondary" id="btn-cerrar">Cerrar ✕</button>
+      </header>
+      <div class="table-wrap">
+        <table id="tabla">
+          <thead>
+            <tr>
+              <th><input type="checkbox" id="chk-all-registro" /></th>
+              <th style="min-width:150px">Fecha y hora</th>
+              <th>ID</th>
+              <th>Descripción</th>
+              <th>Método</th>
+              <th>Banco</th>
+              <th>Tipo</th>
+              <th class="right">Monto (USD)</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="foot">
+        <span class="muted" id="totales"></span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn danger small" id="btn-borrar-seleccion">Eliminar seleccionadas</button>
+          <button class="btn secondary small" id="btn-cerrar-2">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submodal: Editor -->
+  <div class="sm" id="editor">
+    <div class="panel">
+      <h4>Editar transacción</h4>
+      <div class="muted" style="margin-bottom:10px">ID: <code class="id" id="edit-id"></code></div>
+      <div class="row-2">
+        <div>
+          <label>Fecha y hora</label>
+          <input id="edit-fecha" type="datetime-local" />
+        </div>
+        <div>
+          <label>Descripción</label>
+          <input id="edit-desc" type="text" />
+        </div>
+        <div>
+          <label>Monto (USD)</label>
+          <input id="edit-monto" type="number" step="0.01" min="0" />
+        </div>
+        <div>
+          <label>Tipo</label>
+          <select id="edit-tipo">
+            <option value="entrada">Entrada de dinero</option>
+            <option value="salida">Salida de dinero</option>
+          </select>
+        </div>
+        <div>
+          <label>Método</label>
+          <select id="edit-metodo">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
+        <div id="edit-col-banco" style="display:none">
+          <label>Banco (si es Transferencia)</label>
+          <select id="edit-banco">
+            <option value="Banco Agrícola">Banco Agrícola</option>
+            <option value="BAC Credomatic">BAC Credomatic</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions" style="justify-content:flex-end; margin-top:16px">
+        <button class="btn secondary" id="btn-cancelar-ed">Cancelar</button>
+        <button class="btn" id="btn-guardar-ed">💾 Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Control (resumen & filtros) -->
+  <div class="modal" id="control">
+    <div class="box">
+      <header>
+        <h3>Control — Resumen y filtros</h3>
+        <button class="btn secondary" id="btn-cerrar-control">Cerrar ✕</button>
+      </header>
+      <div style="padding:14px 18px; border-bottom:1px solid var(--border)">
+        <div class="filters">
+          <div>
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Método</label>
+            <select id="f-metodo">
+              <option value="Todos">Todos</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Tipo</label>
+            <select id="f-tipo">
+              <option value="Todos">Todos</option>
+              <option value="entrada">Entradas</option>
+              <option value="salida">Salidas</option>
+            </select>
+          </div>
+          <div>
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Período</label>
+            <select id="f-periodo">
+              <option value="Todos">Todos</option>
+              <option value="Dia">Día</option>
+              <option value="Semana">Semana</option>
+              <option value="Mes">Mes</option>
+              <option value="Intervalo">Intervalo</option>
+            </select>
+          </div>
+          <div id="p-dia" class="hidden">
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Día</label>
+            <input type="date" id="in-dia">
+          </div>
+          <div id="p-semana" class="hidden">
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Rango semanal (De / A)</label>
+            <div style="display:flex; gap:8px">
+              <input type="date" id="in-semana-desde">
+              <input type="date" id="in-semana-hasta">
+            </div>
+          </div>
+          <div id="p-mes" class="hidden">
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Mes</label>
+            <input type="month" id="in-mes">
+          </div>
+          <div id="p-intervalo" class="hidden">
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Desde / Hasta</label>
+            <div style="display:flex; gap:8px">
+              <input type="date" id="in-desde">
+              <input type="date" id="in-hasta">
+            </div>
+          </div>
+
+          
+          <div style="flex:1 1 260px; min-width:220px">
+            <label style="margin:0 0 6px; display:block; font-size:12px; color:var(--muted)">Buscar</label>
+            <input type="text" id="f-search" placeholder="ID o descripción..." />
+          </div>
+          <button class="btn small" id="btn-aplicar">Aplicar filtro</button>
+
+        </div>
+      </div>
+      <div style="padding:16px 18px">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px">
+          <span class="pill stat" id="stat-entradas">Entradas: $0.00</span>
+          <span class="pill stat" id="stat-salidas">Salidas: $0.00</span>
+          <span class="pill stat" id="stat-mov">Movimientos: 0</span>
+        </div>
+        <div class="table-wrap" style="max-height:55vh">
+          <table id="tabla-control">
+            <thead>
+              <tr>
+                <th style="min-width:150px">Fecha</th>
+                <th>ID</th>
+                <th>Descripción</th>
+                <th>Método</th>
+                <th>Banco</th>
+                <th>Tipo</th>
+                <th class="right" id="th-monto">Monto</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Utilidades de fecha (El Salvador) */
+function ahoraLocalSV(){
+  try{
+    const fmt=new Intl.DateTimeFormat('es-ES',{timeZone:'America/El_Salvador',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const o=Object.fromEntries(fmt.formatToParts(new Date()).map(p=>[p.type,p.value]));
+    return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}:${o.second}`;
+  }catch(e){
+    const d=new Date(), pad=n=>String(n).padStart(2,'0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+}
+function parseLocal(str){
+  // Acepta "YYYY-MM-DD HH:MM[:SS]" o "YYYY-MM-DDTHH:MM[:SS]" o solo "YYYY-MM-DD"
+  if(!str) return new Date(NaN);
+  const s = String(str).replace('T',' ').trim();
+  const parts = s.split(' ');
+  const dPart = parts[0];
+  const tPart = parts[1] || '00:00:00';
+  const [y,m,d] = dPart.split('-').map(n=>parseInt(n,10));
+  let [hh,mm,ss] = tPart.split(':');
+  hh = parseInt(hh||'0',10)||0;
+  mm = parseInt(mm||'0',10)||0;
+  ss = parseInt(ss||'0',10)||0;
+  return new Date(y, m-1, d, hh, mm, ss);
+}
+
+function formatearFecha(fechaStr){
+  // Muestra "dd.mm.yyyy HH:mm" sin cambiar cómo se guarda internamente
+  try{
+    const d = parseLocal(fechaStr);
+    if(isNaN(d)) return String(fechaStr||'');
+    const fmt = new Intl.DateTimeFormat('es-ES', {
+      timeZone: 'America/El_Salvador',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+    const o = Object.fromEntries(fmt.formatToParts(d).map(p=>[p.type,p.value]));
+    return `${o.day}.${o.month}.${o.year} ${o.hour}:${o.minute}`;
+  }catch(_){
+    const d = new Date(fechaStr);
+    const pad=n=>String(n).padStart(2,'0');
+    if(isNaN(d)) return String(fechaStr||'');
+    return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+}
+/* Convertidores para editar fecha usando datetime-local */
+function fechaToDatetimeLocal(str){
+  const d = parseLocal(str);
+  if(isNaN(d)) return '';
+  const pad=n=>String(n).padStart(2,'0');
+  const y=d.getFullYear(), m=pad(d.getMonth()+1), day=pad(d.getDate()), hh=pad(d.getHours()), mm=pad(d.getMinutes());
+  return `${y}-${m}-${day}T${hh}:${mm}`;
+}
+function datetimeLocalToStore(val){
+  if(!val) return ahoraLocalSV();
+  // val es "YYYY-MM-DDTHH:MM" o puede incluir segundos (raro)
+  return val.replace('T',' ') + ':00';
+}
+
+function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0,0,0) }
+function endOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23,59,59,999) }
+function startOfWeekISO(d){
+  const tmp=new Date(d); const day=(tmp.getDay()+6)%7; // 0..6 (Mon=0)
+  tmp.setDate(tmp.getDate()-day); return startOfDay(tmp);
+}
+function endOfWeekISO(d){
+  const s=startOfWeekISO(d); const e=new Date(s); e.setDate(e.getDate()+6); return endOfDay(e);
+}
+function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1, 0,0,0) }
+function endOfMonth(d){ return endOfDay(new Date(d.getFullYear(), d.getMonth()+1, 0, 23,59,59)) }
+
+const LS_KEY='cashbook_v4';
+function leer(){ try{ return JSON.parse(localStorage.getItem(LS_KEY))||[] }catch(_){ return [] } }
+function guardar(arr){ localStorage.setItem(LS_KEY, JSON.stringify(arr)); try{ actualizarKPIs(); }catch(_){ } }
+function formatoUSD(n){ return new Intl.NumberFormat('es-SV',{style:'currency',currency:'USD'}).format(n||0) }
+function esHoy(fechaStr){
+  // Normaliza y compara por año-mes-día en hora local del navegador
+  try{
+    const d = parseLocal(fechaStr); // acepta 'YYYY-MM-DD HH:MM[:SS]' o 'YYYY-MM-DDTHH:MM[:SS]'
+    if(isNaN(d)) return false;
+    const now = new Date();
+    return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+  }catch(_){ return false; }
+}
+
+/* ====== Regla: si método = Transferencia -> tipo = entrada (salida deshabilitada) ====== */
+function aplicarReglaMetodoTipo(metodoSel, tipoSel){
+  const colBanco = document.getElementById('col-banco');
+  const bancoSel = document.getElementById('banco');
+  const metodo = typeof metodoSel === 'string' ? metodoSel : metodoSel.value;
+  const tipoEl = (typeof tipoSel === 'string') ? null : tipoSel;
+  if(!tipoEl) return;
+  const optSalida = Array.from(tipoEl.options).find(o=>o.value==='salida');
+  if(metodo === 'Transferencia'){
+    if(colBanco) colBanco.style.display='block';
+    // fuerza entrada y deshabilita salida
+    tipoEl.value = 'entrada';
+    if(optSalida) optSalida.disabled = true;
+  } else {
+    if(colBanco) colBanco.style.display='none'; if(bancoSel) bancoSel.value='Banco Agrícola';
+    if(optSalida) optSalida.disabled = false;
+  }
+}
+
+
+/* Registrar */
+function registrar(){
+  const desc=document.getElementById('desc').value.trim();
+  const tipoEl=document.getElementById('tipo');
+  const metodo=document.getElementById('metodo').value;
+  const monto=parseFloat(document.getElementById('monto').value);
+  if(!desc){ alert('Escribe una descripción.'); return }
+  if(isNaN(monto)||monto<=0){ alert('Ingresa un monto válido (> 0).'); return }
+
+  aplicarReglaMetodoTipo(metodo, tipoEl);
+  const tipo = tipoEl.value;
+  const banco = (metodo==='Transferencia') ? (document.getElementById('banco').value||'') : '';
+  const tx = {
+    id: (crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
+    fecha: ahoraLocalSV(),
+    desc, metodo, banco, tipo,
+    monto: Number(monto.toFixed(2))
+  };
+
+  const datos = leer(); datos.push(tx); guardar(datos);
+  
+  try{ exportarJSON(); }catch(_){ /* noop */ }
+document.getElementById('desc').value=''; document.getElementById('monto').value='';
+  try{ limpiarCambio(); }catch(_){ }
+  actualizarKPIs();
+
+  try { imprimirComprobante(tx.id); } catch(e) { console.warn('No se pudo abrir la impresión:', e); }
+
+  pushAdd(tx).then(()=>syncDown()).catch(()=>{});
+}
+
+/* KPIs */
+function actualizarKPIs(){
+  const datos=leer(); let saldo=0, entHoy=0, salHoy=0, efectivoCaja=0;
+  for(const t of datos){
+    if(t.tipo==='entrada'){ saldo+=t.monto; if(t.metodo==='Efectivo') efectivoCaja+=t.monto; if(esHoy(t.fecha)) entHoy+=t.monto }
+    else{ saldo-=t.monto; if(t.metodo==='Efectivo') efectivoCaja-=t.monto; if(esHoy(t.fecha)) salHoy+=t.monto }
+  }
+  document.getElementById('saldo').textContent=formatoUSD(saldo);
+  document.getElementById('entradas-hoy').textContent=formatoUSD(entHoy);
+  document.getElementById('salidas-hoy').textContent=formatoUSD(salHoy);
+  const ec = document.getElementById('efectivo-caja'); if(ec) ec.textContent=formatoUSD(efectivoCaja);
+}
+
+/* Registro */
+function abrirRegistro(){ renderTabla(); document.getElementById('modal').classList.add('open') }
+function cerrarRegistro(){ document.getElementById('modal').classList.remove('open') }
+function renderTabla(){
+  const tbody=document.querySelector('#tabla tbody'); tbody.innerHTML='';
+  const items=[...leer()].reverse();
+  let totalE=0,totalS=0;
+  for(const t of items){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><input type="checkbox" class="chk-row" data-select="${t.id}" /></td>
+      <td>${formatearFecha(t.fecha)}</td>
+      <td>${t.id}</td>
+      <td>${t.desc}</td>
+      <td><span class="pill metodo">${t.metodo}</span></td>
+      <td>${t.metodo==='Transferencia' ? (t.banco||'—') : '—'}</td>
+      <td><span class="pill ${t.tipo==='entrada'?'in':'out'}">${t.tipo==='entrada'?'Entrada':'Salida'}</span></td>
+      <td class="right">${t.tipo==='salida'?'-':''}${formatoUSD(t.monto)}</td>
+      <td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn secondary small" data-edit="${t.id}">Editar</button><button class="btn danger small" data-del="${t.id}">Eliminar</button><button class="btn small" data-print="${t.id}">Imprimir comprobante</button></div></td>
+    `;
+    tbody.appendChild(tr);
+    if(t.tipo==='entrada') totalE+=t.monto; else totalS+=t.monto;
+  }
+  document.getElementById('totales').textContent=`Entradas: ${formatoUSD(totalE)} · Salidas: ${formatoUSD(totalS)} · Movimientos: ${items.length}`;
+  tbody.querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>abrirEditor(btn.getAttribute('data-edit'))));
+  tbody.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click',()=>eliminarTransaccion(btn.getAttribute('data-del'))));
+  tbody.querySelectorAll('[data-print]').forEach(btn=>btn.addEventListener('click',()=>imprimirComprobante(btn.getAttribute('data-print'))));
+  bindRegistroSelectionHandlers();
+}
+
+/* Editor */
+let ED_ID=null;
+function abrirEditor(id){
+  const datos=leer(); const t=datos.find(x=>x.id===id);
+  if(!t){ alert('No se encontró la transacción.'); return }
+  ED_ID=id;
+  document.getElementById('edit-id').textContent=t.id;
+  // fecha -> datetime-local
+  document.getElementById('edit-fecha').value = fechaToDatetimeLocal(t.fecha);
+  document.getElementById('edit-desc').value=t.desc;
+  document.getElementById('edit-monto').value=t.monto;
+  document.getElementById('edit-tipo').value=t.tipo;
+  document.getElementById('edit-metodo').value=t.metodo;
+  document.getElementById('edit-banco').value = t.banco || 'Banco Agrícola';
+  document.getElementById('edit-col-banco').style.display = (t.metodo==='Transferencia') ? 'block' : 'none';
+  document.getElementById('editor').classList.add('open');
+  aplicarReglaMetodoTipo(document.getElementById('edit-metodo'), document.getElementById('edit-tipo'));
+}
+function cerrarEditor(){ ED_ID=null; document.getElementById('editor').classList.remove('open') }
+
+function eliminarTransaccion(id){ 
+  const datos=leer();
+  const t=datos.find(x=>x.id===id);
+  if(!t){ alert('No se encontró la transacción.'); return }
+  const ok=confirm(`¿Eliminar la transacción?\n\nID: ${t.id}\nFecha: ${formatearFecha(t.fecha)}\nDescripción: ${t.desc}\nMétodo: ${t.metodo}${t.metodo==='Transferencia' ? ' ('+(t.banco||'')+')' : ''}\nTipo: ${t.tipo}\nMonto: ${t.monto}`);
+  if(!ok) return;
+
+  const restantes = datos.filter(x=>x.id!==id);
+  guardar(restantes);
+  
+  try{ exportarJSON(); }catch(_){ /* noop */ }
+if(typeof ED_ID!=='undefined' && ED_ID===id){ cerrarEditor(); }
+  renderTabla();
+  actualizarKPIs();
+
+  const control = document.getElementById('control');
+  if(control && control.classList.contains('open')) renderControl();
+
+  pushDelete(id).then(()=>syncDown()).catch(()=>{});
+}
+
+function guardarEdicion(){ 
+  if(!ED_ID) return;
+  const fechaInput = document.getElementById('edit-fecha').value;
+  const desc=document.getElementById('edit-desc').value.trim();
+  const monto=parseFloat(document.getElementById('edit-monto').value);
+  aplicarReglaMetodoTipo(document.getElementById('edit-metodo'), document.getElementById('edit-tipo'));
+  const tipo=document.getElementById('edit-tipo').value;
+  const metodo=document.getElementById('edit-metodo').value;
+  const banco = (metodo==='Transferencia') ? (document.getElementById('edit-banco').value||'') : '';
+
+  if(!desc){ alert('La descripción no puede estar vacía.'); return }
+  if(isNaN(monto)||monto<=0){ alert('Monto inválido.'); return }
+
+  const datos=leer(); const idx=datos.findIndex(x=>x.id===ED_ID);
+  if(idx===-1){ alert('No se encontró la transacción.'); return }
+
+  // Actualizamos fecha también (formato: "YYYY-MM-DD HH:MM:SS")
+  datos[idx].fecha = datetimeLocalToStore(fechaInput);
+
+  datos[idx].desc=desc;
+  datos[idx].monto=Number(monto.toFixed(2));
+  datos[idx].tipo=tipo;
+  datos[idx].metodo=metodo;
+  datos[idx].banco=banco;
+  guardar(datos);
+
+  cerrarEditor(); renderTabla(); actualizarKPIs();
+
+  pushUpdate(datos[idx]).then(()=>syncDown()).catch(()=>{});
+}
+
+/* Control (periodo y filtros) */
+function abrirControl(){ renderControl(); document.getElementById('control').classList.add('open') }
+function cerrarControl(){ document.getElementById('control').classList.remove('open') }
+
+// Mostrar/ocultar inputs según período
+
+function attachSemanaAutoFill(){
+  const desde = document.getElementById('in-semana-desde');
+  const hasta = document.getElementById('in-semana-hasta');
+  if(!desde || !hasta) return;
+  if(!hasta.value && desde.value){
+    const d = new Date(desde.value + 'T00:00:00');
+    d.setDate(d.getDate() + 6);
+    const pad=n=>String(n).padStart(2,'0');
+    hasta.value = d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+}
+
+function updatePeriodInputs(){
+  const v=document.getElementById('f-periodo').value;
+  ['p-dia','p-semana','p-mes','p-intervalo'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  if(v==='Dia') document.getElementById('p-dia').classList.remove('hidden');
+  if(v==='Semana') { document.getElementById('p-semana').classList.remove('hidden'); attachSemanaAutoFill(); }
+  if(v==='Mes') document.getElementById('p-mes').classList.remove('hidden');
+  if(v==='Intervalo') document.getElementById('p-intervalo').classList.remove('hidden');
+}
+
+function getPeriodBounds(){
+  const mode=document.getElementById('f-periodo').value;
+  if(mode==='Todos') return null;
+  if(mode==='Dia'){
+    const val=document.getElementById('in-dia').value;
+    if(!val) return null;
+    const d=new Date(val+'T00:00:00');
+    return {ini:startOfDay(d), fin:endOfDay(d)};
+  }
+  if(mode==='Semana'){
+    const a = document.getElementById('in-semana-desde').value;
+    const b = document.getElementById('in-semana-hasta').value;
+    if(!a || !b) return null;
+    const d1 = new Date(a + 'T00:00:00');
+    const d2 = new Date(b + 'T00:00:00');
+    // Asegurar orden correcto
+    const ini = d1 <= d2 ? d1 : d2;
+    const fin = d1 <= d2 ? d2 : d1;
+    return { ini: startOfDay(ini), fin: endOfDay(fin) };
+  }
+  if(mode==='Mes'){
+    const val=document.getElementById('in-mes').value; // format "YYYY-MM"
+    if(!val) return null;
+    const [y,m]=val.split('-').map(n=>parseInt(n,10));
+    const d=new Date(y,m-1,1);
+    return {ini:startOfMonth(d), fin:endOfMonth(d)};
+  }
+  if(mode==='Intervalo'){
+    const a=document.getElementById('in-desde').value;
+    const b=document.getElementById('in-hasta').value;
+    if(!a||!b) return null;
+    const d1=new Date(a+'T00:00:00'); const d2=new Date(b+'T00:00:00');
+    return {ini:startOfDay(d1), fin:endOfDay(d2)};
+  }
+  return null;
+}
+
+function aplicarFiltro(datos, metodo, tipo, bounds, searchStr){
+  return datos.filter(t=>{ const q = (searchStr || "").toLowerCase().trim();
+    const metodoOk=(metodo==='Todos'||t.metodo===metodo);
+    const textOk = (!q) || (String(t.id||"").toLowerCase().includes(q) || String(t.desc||"").toLowerCase().includes(q));
+    const tipoOk=(tipo==='Todos'||t.tipo===tipo);
+    const fechaOk=(()=>{
+      if(!bounds) return true;
+      const dt=parseLocal(t.fecha);
+      return dt>=bounds.ini && dt<=bounds.fin;
+    })();
+    return metodoOk && tipoOk && fechaOk && textOk;
+  });
+}
+
+function renderControl(){
+  updatePeriodInputs();
+  const metodo=document.getElementById('f-metodo').value||'Todos';
+  const tipo=document.getElementById('f-tipo').value||'Todos';
+  const bounds=getPeriodBounds();
+  const q=(document.getElementById('f-search')&&document.getElementById('f-search').value)||"";
+  const datos=leer();
+  const filtrados=aplicarFiltro(datos,metodo,tipo,bounds,q).reverse();
+
+  // Totales
+  let e=0,s=0, total=0;
+  for(const t of filtrados){ if(t.tipo==='entrada'){ e+=t.monto; total+=t.monto } else { s+=t.monto; total-=t.monto } }
+  document.getElementById('stat-entradas').textContent=`Entradas: ${formatoUSD(e)}`;
+  document.getElementById('stat-salidas').textContent=`Salidas: ${formatoUSD(s)}`;
+  document.getElementById('stat-mov').textContent=`Movimientos: ${filtrados.length}`;
+  document.getElementById('th-monto').textContent=`Monto (Total: ${formatoUSD(total)})`;
+
+  // Tabla
+  const tb=document.querySelector('#tabla-control tbody'); tb.innerHTML='';
+  for(const t of filtrados){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${formatearFecha(t.fecha)}</td>
+      <td>${t.id}</td>
+      <td>${t.desc}</td>
+      <td><span class="pill metodo">${t.metodo}</span></td>
+      <td>${t.metodo==='Transferencia' ? (t.banco||'—') : '—'}</td>
+      <td><span class="pill ${t.tipo==='entrada'?'in':'out'}">${t.tipo==='entrada'?'Entrada':'Salida'}</span></td>
+      <td class="right">${t.tipo==='salida'?'-':''}${formatoUSD(t.monto)}</td>
+    `;
+    tb.appendChild(tr);
+  }
+}
+
+
+/* ====== Exportar/Respaldar JSON (local) ====== */
+function exportarJSON(){
+  try{
+    const datos = leer();
+    const pretty = JSON.stringify(datos, null, 2);
+    // Nombre de archivo con fecha/hora local (El Salvador)
+    const f = ahoraLocalSV().replace(/[: ]/g,'_').replace(/[^\w\-]/g,'-');
+    const filename = 'caja_backup_' + f + '.json';
+    const blob = new Blob([pretty], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1500);
+    try{ localStorage.setItem('JSON_LAST_BACKUP', ahoraLocalSV()); actualizarJSONStatus(); }catch(_){ }
+  }catch(e){
+    alert('No se pudo exportar el respaldo JSON: ' + e.message);
+    console.warn('exportarJSON error:', e);
+  }
+}
+
+
+/* ====== Indicador de estado del JSON ====== */
+function actualizarJSONStatus(){
+  try{
+    const el = document.getElementById('json-status');
+    if(!el) return;
+    const s = localStorage.getItem('JSON_LAST_BACKUP');
+    const imp = localStorage.getItem('JSON_LAST_IMPORT');
+    if(s && imp){
+      el.textContent = 'Último respaldo JSON: ' + s + ' • Última importación: ' + imp;
+    }else if(s){
+      el.textContent = 'Último respaldo JSON: ' + s;
+    }else if(imp){
+      el.textContent = 'Última importación: ' + imp;
+    }else{
+      el.textContent = '';
+    }
+  }catch(_){}
+}
+
+/* ====== Respaldo JSON persistente (File System Access API) ====== */
+// Guardamos el "handle" en IndexedDB para reusar el MISMO archivo
+const JSON_DB_NAME = 'caja-json-db';
+const JSON_STORE = 'handles';
+const JSON_HANDLE_KEY = 'JSON_HANDLE';
+
+function idbOpen(){
+  return new Promise((resolve, reject)=>{
+    const r = indexedDB.open(JSON_DB_NAME, 1);
+    r.onupgradeneeded = ()=>{
+      const db = r.result;
+      if(!db.objectStoreNames.contains(JSON_STORE)){
+        db.createObjectStore(JSON_STORE);
+      }
+    };
+    r.onerror = ()=>reject(r.error);
+    r.onsuccess = ()=>resolve(r.result);
+  });
+}
+function idbGet(key){
+  return idbOpen().then(db=> new Promise((resolve, reject)=>{
+    const tx = db.transaction(JSON_STORE, 'readonly');
+    const st = tx.objectStore(JSON_STORE);
+    const req = st.get(key);
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  }));
+}
+function idbSet(key, val){
+  return idbOpen().then(db=> new Promise((resolve, reject)=>{
+    const tx = db.transaction(JSON_STORE, 'readwrite');
+    const st = tx.objectStore(JSON_STORE);
+    const req = st.put(val, key);
+    req.onsuccess = ()=>resolve(true);
+    req.onerror = ()=>reject(req.error);
+  }));
+}
+
+async function ensureJSONHandle(interactive=false){
+  // Intenta recuperar handle guardado
+  let handle = await idbGet(JSON_HANDLE_KEY).catch(()=>null);
+  if(handle && handle.kind !== 'file' && handle.kind !== 'directory'){
+    handle = null; // data antigua inválida
+  }
+  if(!handle && interactive){
+    if(!('showSaveFilePicker' in window)){
+      alert('Tu navegador no permite modificar un archivo local directamente. Se usará descarga estándar.');
+      return null;
+    }
+    handle = await window.showSaveFilePicker({
+      suggestedName: 'caja_backup.json',
+      types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+    });
+    await idbSet(JSON_HANDLE_KEY, handle);
+  }
+  // Verifica permisos
+  if(handle){
+    const perm = await handle.queryPermission({ mode: 'readwrite' });
+    if(perm !== 'granted'){
+      const ask = await handle.requestPermission({ mode: 'readwrite' });
+      if(ask !== 'granted'){
+        if(interactive) alert('No se otorgaron permisos para escribir en el archivo seleccionado.');
+        return null;
+      }
+    }
+  }
+  return handle;
+}
+
+// Sobrescribe SIEMPRE el MISMO archivo (si hay handle); si no, cae a descarga
+async function exportarJSON(forceDialog=false){
+  try{
+    const datos = leer();
+    const pretty = JSON.stringify(datos, null, 2);
+    let usedFS = false;
+    try{
+      const handle = await ensureJSONHandle(forceDialog);
+      if(handle){
+        const w = await handle.createWritable();
+        await w.write(pretty);
+        await w.close();
+        usedFS = true;
+        localStorage.setItem('JSON_LAST_BACKUP', ahoraLocalSV());
+        actualizarJSONStatus();
+      }
+    }catch(e){ console.warn('FS write error, fallback to download', e); }
+
+    if(!usedFS){
+      // Fallback: descarga en navegador (misma lógica previa)
+      const f = 'caja_backup.json'; // mismo nombre para evitar múltiples archivos
+      const blob = new Blob([pretty], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = f;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 1500);
+      try{ localStorage.setItem('JSON_LAST_BACKUP', ahoraLocalSV()); actualizarJSONStatus(); }catch(_){}
+    }
+  }catch(e){
+    alert('No se pudo actualizar el respaldo JSON: ' + e.message);
+    console.warn('exportarJSON error:', e);
+  }
+}
+
+// Botón manual para configurar/seleccionar el archivo a usar
+async function configurarJSONDestino(){
+  try{
+    const handle = await ensureJSONHandle(true);
+    if(handle){
+      // opcional: escribir de inmediato con el estado actual
+      await exportarJSON();
+      alert('Respaldo configurado.\nSe usará el mismo archivo en cada transacción.');
+    }
+  }catch(e){
+    alert('No se pudo configurar el respaldo JSON: ' + e.message);
+  }
+}
+
+/* ====== Importar JSON (sobrescribe datos) ====== */
+async function leerArchivoJSONDesdeHandle(handle){
+  const file = await handle.getFile();
+  const txt = await file.text();
+  return txt;
+}
+function parseTransaccionesJSON(txt){
+  const data = JSON.parse(txt);
+  if(!Array.isArray(data)) throw new Error('El archivo JSON no contiene un arreglo de transacciones.');
+  // Validación mínima de campos comunes
+  // Permitimos flexibilidad; si falta algún campo opcional no bloqueamos.
+  return data.map(t=>{
+    return {
+      id: t.id || ((Date.now().toString(36))+Math.random().toString(36).slice(2,8)),
+      fecha: t.fecha || ahoraLocalSV(),
+      desc: t.desc || '',
+      metodo: t.metodo || 'Efectivo',
+      banco: t.banco || '',
+      tipo: t.tipo || 'Entrada',
+      monto: Number(t.monto)||0
+    };
+  });
+}
+async function importarJSON(forceDialog=false){
+  try{
+    let txt = null;
+// Si no forzamos diálogo, intentamos leer del mismo archivo configurado (si existe y tiene permiso)
+if(!forceDialog){
+  let handle = await ensureJSONHandle(false);
+  if(handle){
+    try{ txt = await leerArchivoJSONDesdeHandle(handle); }
+    catch(e){ console.warn('Fallo leyendo handle guardado, pedir archivo...', e); }
+  }
+}
+// Si no hay handle o falló, usar selector
+if(!txt){
+      if('showOpenFilePicker' in window){
+        const [h] = await window.showOpenFilePicker({
+          types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+          excludeAcceptAllOption: false,
+          multiple: false
+        });
+        txt = await leerArchivoJSONDesdeHandle(h);
+      }else{
+        // Fallback clásico input type=file
+        txt = await new Promise((resolve, reject)=>{
+          const inp = document.createElement('input');
+          inp.type = 'file'; inp.accept = 'application/json,.json';
+          inp.onchange = async () => {
+            const f = inp.files && inp.files[0];
+            if(!f){ reject(new Error('No se seleccionó archivo.')); return; }
+            const r = new FileReader();
+            r.onload = () => resolve(r.result);
+            r.onerror = () => reject(r.error||new Error('Error leyendo archivo.'));
+            r.readAsText(f);
+          };
+          inp.click();
+        });
+      }
+    }
+
+    const arr = parseTransaccionesJSON(txt);
+    const ok = confirm(`Se importarán ${arr.length} transacciones y se reemplazarán las actuales.\n¿Deseas continuar?`);
+    if(!ok) return;
+
+    guardar(arr);
+    // Refrescar UI
+    renderTabla();
+    actualizarKPIs();
+    const control = document.getElementById('control');
+    if(control && control.classList.contains('open')) renderControl();
+
+    try{
+      localStorage.setItem('JSON_LAST_IMPORT', ahoraLocalSV());
+    }catch(_){}
+    // Opcional: actualizar estado visible si lo mostramos
+    actualizarJSONStatus && actualizarJSONStatus();
+    alert('Importación completada.');
+  }catch(e){
+    alert('No se pudo importar el JSON: ' + e.message);
+    console.error('importarJSON error:', e);
+  }
+}
+/* Eventos */
+document.getElementById('btn-registrar').addEventListener('click', registrar);
+document.getElementById('btn-ver-registro').addEventListener('click', abrirRegistro);
+document.getElementById('btn-cerrar').addEventListener('click', cerrarRegistro);
+document.getElementById('btn-cerrar-2').addEventListener('click', cerrarRegistro);
+document.getElementById('btn-borrar-seleccion').addEventListener('click', eliminarSeleccionRegistro);
+document.getElementById('modal').addEventListener('click',(e)=>{ if(e.target.id==='modal') cerrarRegistro() });
+// Editor
+document.getElementById('btn-cancelar-ed').addEventListener('click', cerrarEditor);
+document.getElementById('btn-guardar-ed').addEventListener('click', guardarEdicion);
+// Regla en editor
+['edit-metodo','edit-tipo'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', ()=>{
+    aplicarReglaMetodoTipo(document.getElementById('edit-metodo'), document.getElementById('edit-tipo'));
+    document.getElementById('edit-col-banco').style.display = (document.getElementById('edit-metodo').value==='Transferencia') ? 'block' : 'none';
+  });
+});
+document.getElementById('editor').addEventListener('click',(e)=>{ if(e.target.id==='editor') cerrarEditor() });
+// Control
+document.getElementById('btn-ver-control').addEventListener('click', abrirControl);
+document.getElementById('btn-abrir-caja').addEventListener('click', imprimirTicketApertura);
+document.getElementById('monto').addEventListener('input', actualizarCambio);
+document.getElementById('calc-recibido').addEventListener('input', actualizarCambio);
+document.getElementById('metodo').addEventListener('change', actualizarCambio);
+document.getElementById('btn-cerrar-control').addEventListener('click', cerrarControl);
+document.getElementById('control').addEventListener('click',(e)=>{ if(e.target.id==='control') cerrarControl() });
+document.getElementById('btn-aplicar').addEventListener('click', renderControl);
+document.getElementById('btn-import-json').addEventListener('click', ()=>importarJSON(true));
+document.getElementById('btn-config-json').addEventListener('click', configurarJSONDestino);
+window.addEventListener('load', actualizarJSONStatus);
+document.getElementById('btn-exportar-json').addEventListener('click', ()=>exportarJSON(true));
+document.getElementById('f-periodo').addEventListener('change', ()=>{ updatePeriodInputs(); });
+if(document.getElementById('f-search')){ document.getElementById('f-search').addEventListener('input', renderControl); }
+
+// Bind regla Método/Tipo (form principal)
+document.getElementById('metodo').addEventListener('change', ()=>aplicarReglaMetodoTipo(document.getElementById('metodo'), document.getElementById('tipo')));
+document.getElementById('tipo').addEventListener('change', ()=>aplicarReglaMetodoTipo(document.getElementById('metodo'), document.getElementById('tipo')));
+
+
+/* ====== Calculadora de cambio ====== */
+function actualizarCambio(){
+  const out = document.getElementById('calc-cambio');
+  const recStr = document.getElementById('calc-recibido').value;
+  // Si no se ha ingresado efectivo recibido, no mostrar nada en "Cambio"
+  if(recStr === '' || recStr === null){
+    out.value = '';
+    out.style.color = '';
+    return;
+  }
+  const total = parseFloat(document.getElementById('monto').value) || 0;
+  const rec = parseFloat(recStr) || 0;
+  const diff = rec - total;
+  if(diff >= 0){
+    out.value = formatoUSD(diff);
+    out.style.color = '#22c55e';
+  } else {
+    out.value = 'Falta ' + formatoUSD(Math.abs(diff));
+    out.style.color = '#ef4444';
+  }
+}
+function limpiarCambio(){
+  document.getElementById('calc-recibido').value='';
+  const out = document.getElementById('calc-cambio');
+  out.value='';
+  out.style.color='';
+}
+
+/* ====== Abrir caja (impresión de ticket corto) ======
+   Nota: Para que la gaveta se abra, configura tu impresora (driver)
+   para "Open Drawer" antes/después de imprimir. El navegador no puede
+   enviar comandos ESC/POS crudos directamente.
+*/
+function buildReceiptHTML(){
+  const fecha = formatearFecha(ahoraLocalSV());
+  const contenido = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Ticket Apertura</title>
+  <style>
+    @page { size: 80mm auto; margin: 4mm; }
+    body { font-family: 'Courier New', monospace; font-size: 12px; }
+    .c { text-align:center }
+    .b { font-weight:700 }
+    .mt { margin-top:6px }
+    .hr { border-top:1px dashed #000; margin:6px 0 }
+    .small { font-size: 11px }
+    /* Forzar corte/avance: algunos drivers abren cajón en corte/fin */
+    .feed { white-space: pre-wrap }
+    @media print {
+      .no-print { display:none }
+    }
+  </style>
+</head>
+<body>
+  <div class="c b">APERTURA DE CAJA</div>
+  <div class="c small">Automotriz Medina SV</div>
+  <div class="c small">Fecha/Hora: ${fecha}</div>
+  <div class="hr"></div>
+  <div>Usuario: ____________________</div>
+  <div>Observación: ________________</div>
+  <div class="hr"></div>
+  <div class="c">Gracias</div>
+  <div class="feed">
+
+
+
+
+
+
+
+
+
+
+  </div>
+  <div class="no-print" style="margin-top:10px; text-align:center">
+    <button onclick="window.print()">Imprimir</button>
+  </div>
+  <script>
+    setTimeout(()=>{ window.print(); }, 100);
+    setTimeout(()=>{ window.close && window.close(); }, 1000);
+  <\/script>
+</body>
+</html>`;
+  return contenido;
+}
+
+/* ====== Imprimir comprobante por transacción ====== */
+function buildTxnReceiptHTML(t){
+  const fecha = formatearFecha(t.fecha);
+  const esSalida = (t.tipo==='salida');
+  const signo = esSalida ? '-' : '';
+  const importe = (esSalida ? -1 : 1) * Number(t.monto||0);
+  const precioTxt = '$' + Number(t.monto||0).toFixed(2);
+  const importeTxt = (esSalida?'-':'') + '$' + Number(t.monto||0).toFixed(2);
+  const metodoLinea = t.metodo==='Transferencia' ? ('Método: '+t.metodo+(t.banco?(' · Banco: '+t.banco):'')) : ('Método: '+t.metodo);
+  const idData = String(t.id||'').trim();
+
+  const contenido = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>RECIBO</title>
+  <style>
+    @page { size: 80mm auto; margin: 4mm; }
+    body { font-family: "Courier New", monospace; font-size: 12px; color:#000; }
+    .c { text-align:center }
+    .r { text-align:right }
+    .b { font-weight:700 }
+    .mt4 { margin-top:4px }
+    .mt6 { margin-top:6px }
+    .mt8 { margin-top:8px }
+    .hr { border-top:1px dashed #000; margin:6px 0 }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:2px 0; }
+    th { border-bottom:1px dashed #000; font-weight:700; }
+    tfoot td { border-top:1px dashed #000; padding-top:4px; }
+    .small { font-size: 11px }
+    .big { font-size: 14px; }
+    .tot { border:1px solid #000; padding:4px 6px; display:inline-block; margin-top:4px }
+    .qr { display:block; margin:8px auto 0 auto; width:120px; height:120px; }
+    @media print { .no-print { display:none } }
+  </style>
+</head>
+<body>
+  <div class="c b big">AUTOMOTRIZ MEDINA SV</div>
+  <div class="c small">Especialistas en Diagnóstico Electrónico</div>
+  <div class="c small">Ruta Militar, 100 m al oriente del Puente Urbina, San Miguel</div>
+  <div class="c small">WhatsApp 7166-0867</div>
+  <div class="hr"></div>
+
+  <div class="small">Fecha/Hora: ${fecha}</div>
+  <div class="small">No. Transacción: ${idData}</div>
+  <div class="small">Tipo: ${t.tipo==='entrada'?'Entrada':'Salida'}</div>
+  <div class="small">${metodoLinea}</div>
+
+  <div class="hr"></div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%">CANT</th>
+        <th style="width:52%">DESCRIPCIÓN</th>
+        <th style="width:15%" class="r">PRECIO</th>
+        <th style="width:15%" class="r">IMPORTE</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>${(t.desc||'Transacción de caja')}</td>
+        <td class="r">${precioTxt}</td>
+        <td class="r">${importeTxt}</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4" class="c">
+          <div class="mt6 b">Total Neto = ${importeTxt}</div>
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="hr"></div>
+  <div class="small">Este comprobante es válido como recibo interno.</div>
+  <div class="small">La reproducción no autorizada puede constituir un delito.</div>
+  <div class="mt6 c small"><div class='c mt8 b'>DOCUMENTO NO FISCAL</div>
+  <div class="c mt6">
+    <img id="qrimg" class="qr" alt="QR ID" src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(idData)}">
+    <div class="small">QR: ID de la transacción</div>
+  </div>
+</div>
+
+  
+
+  <div style="margin-top:8px" class="small">Firma: ____________________________</div>
+
+  <div class="no-print" style="margin-top:10px; text-align:center">
+    <button onclick="window.print()">Imprimir</button>
+  </div>
+  <script>
+    // Intento de impresión y cierre automático
+    (function(){
+      function goPrint(){
+        try{ window.print(); }catch(e){}
+        setTimeout(function(){ try{ window.close && window.close(); }catch(e){} }, 900);
+      }
+      try {
+        var img = document.getElementById('qrimg');
+        if (img && !img.complete) {
+          img.onload = goPrint;
+          img.onerror = goPrint; // si falla la carga, igual imprimimos
+        } else {
+          goPrint();
+        }
+      } catch(e){ goPrint(); }
+    })();
+  <\/script>
+</body>
+</html>`;
+  return contenido;
+}
+function imprimirComprobante(id){
+  const datos = leer();
+  const t = datos.find(x=>x.id===id);
+  if(!t){ alert('Transacción no encontrada'); return; }
+  const w = window.open('', '_blank', 'width=400,height=600');
+  if(!w){ alert('Permite las ventanas emergentes para imprimir.'); return; }
+  w.document.open();
+  w.document.write(buildTxnReceiptHTML(t));
+  w.document.close();
+}
+
+function imprimirTicketApertura(){
+  const w = window.open('', '_blank', 'width=400,height=600');
+  if(!w){ alert('Permite las ventanas emergentes para imprimir el ticket.'); return; }
+  w.document.open();
+  w.document.write(buildReceiptHTML());
+  w.document.close();
+}
+
+
+// ====== INTEGRACIÓN GOOGLE APPS SCRIPT (GAS) ======
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwEQEkC_8ORMtOW-32mqjLghOyWm333HljvX3jo8spAGCgFkBMDKSJPE4pMytWIFm5h/exec';  // URL de tu Web App (/exec)
+
+async function gasGet(action='list') {
+  const url = GAS_URL + '?action=' + encodeURIComponent(action);
+  const r = await fetch(url, { method: 'GET' });
+  return r.json();
+}
+
+// Para evitar preflight CORS usamos text/plain con JSON dentro
+async function gasPost(action, payload) {
+  const r = await fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, payload })
+  });
+  return r.json();
+}
+
+// Sincroniza BAJANDO de la hoja y sobreescribe el localStorage
+async function syncDown() {
+  try {
+    const data = await gasGet('list');
+    if (data && data.ok && Array.isArray(data.items)) {
+      guardar(data.items);
+      actualizarKPIs();
+      const modal = document.getElementById('modal');
+      if (modal && modal.classList.contains('open')) renderTabla();
+      const control = document.getElementById('control');
+      if (control && control.classList.contains('open')) renderControl();
+    }
+  } catch(err) { console.warn('SyncDown falló:', err); }
+}
+
+// Empujes puntuales (no bloquean la UI)
+async function pushAdd(tx)   { try { await gasPost('add',    { tx }); } catch(e) { console.warn('pushAdd', e); } }
+async function pushUpdate(tx){ try { await gasPost('update', { tx }); } catch(e) { console.warn('pushUpdate', e); } }
+async function pushDelete(id){ try { await gasPost('delete', { id }); } catch(e) { console.warn('pushDelete', e); } }
+
+
+/* ====== Selección múltiple & eliminación en bloque (Registro) ====== */
+function getSeleccionadasRegistro(){
+  return Array.from(document.querySelectorAll('#tabla tbody .chk-row:checked'))
+    .map(chk => chk.getAttribute('data-select'));
+}
+function toggleMasterRegistro(){
+  const master = document.getElementById('chk-all-registro');
+  const items = document.querySelectorAll('#tabla tbody .chk-row');
+  items.forEach(chk => { chk.checked = master.checked; });
+}
+function refreshMasterRegistro(){
+  const master = document.getElementById('chk-all-registro');
+  const items = Array.from(document.querySelectorAll('#tabla tbody .chk-row'));
+  const checked = items.filter(chk => chk.checked).length;
+  master.checked = (items.length > 0 && checked === items.length);
+  master.indeterminate = (checked > 0 && checked < items.length);
+}
+function bindRegistroSelectionHandlers(){
+  const master = document.getElementById('chk-all-registro');
+  if(master){ master.addEventListener('change', toggleMasterRegistro); }
+  document.querySelectorAll('#tabla tbody .chk-row').forEach(chk => {
+    chk.addEventListener('change', refreshMasterRegistro);
+  });
+}
+async function eliminarSeleccionRegistro(){
+  const ids = getSeleccionadasRegistro();
+  if(!ids.length){ alert('Selecciona al menos una transacción.'); return; }
+  const datos = leer();
+  const ejemplos = ids.slice(0,3).map(id => {
+    const t = datos.find(x=>x.id===id);
+    return t ? ('• '+formatearFecha(t.fecha)+' — '+t.desc+' — '+t.monto) : ('• '+id);
+  }).join('\n');
+  const msg = 'Se eliminarán '+ids.length+' transacciones.\n' + (ejemplos ? ('\nEjemplos:\n'+ejemplos+(ids.length>3?'\n...':'')) : '') + '\n\n¿Deseas continuar?';
+  if(!confirm(msg)) return;
+
+  // Eliminar local
+  const restantes = datos.filter(x=>!ids.includes(x.id));
+  guardar(restantes);
+
+  try{ await exportarJSON(); }catch(_){}
+
+  // Cerrar editor si estaba abierto y pertenece a la selección
+  if(typeof ED_ID!=='undefined' && ids.includes(ED_ID)){ cerrarEditor(); }
+
+  // Refrescar UI
+  renderTabla();
+  actualizarKPIs();
+  const control = document.getElementById('control');
+  if(control && control.classList.contains('open')) renderControl();
+
+  // Empujar deletes (no bloqueante)
+  ids.forEach(id => { try{ pushDelete(id); }catch(_){ } });
+}
+
+// init
+aplicarReglaMetodoTipo(document.getElementById('metodo'), document.getElementById('tipo'));
+syncDown().catch(()=>actualizarKPIs());
+</script>
+</body>
+</html>
